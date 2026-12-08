@@ -1,0 +1,37 @@
+name: CI
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: wiremit
+          POSTGRES_USER: wiremit
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U wiremit -d wiremit"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: wiremit
+      POSTGRES_USER: wiremit
+      POSTGRES_PASSWORD: ci-only-password
+      PGPASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Load schema and sample data
+        run: |
+          psql -h localhost -U wiremit -d wiremit -v ON_ERROR_STOP=1 -f schema.sql
+          psql -h localhost -U wiremit -d wiremit -v ON_ERROR_STOP=1 -f seed.sql
+      - run: pytest -v
