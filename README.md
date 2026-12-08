@@ -1,90 +1,216 @@
-# Wiremit Transfers Service (v1)
+# Transfers Service API
 
-Python 3.12 · FastAPI · PostgreSQL 16 · Docker · GitHub Actions
+A RESTful money transfer backend built with **Python, FastAPI and PostgreSQL**. The service allows customers to initiate transfers, calculate transaction fees, view transfer history and cancel pending transfers.
 
-## Where I focused and why
+This project was developed as part of the Wiremit Graduate Trainee Practical Assessment.
 
-I focused on the **backend and data layer**, with the **DevOps basics** (Docker, CI) as a second priority.
+## 1. Technologies Used
 
-- **Database rules live in the database.** The schema has CHECK constraints for status, amount limits
-  and total = amount + fee. A composite foreign key means a transfer can only point to a recipient
-  that belongs to the same customer, so the API can't accidentally break that rule.
-- **Money is exact.** The fee function uses `Decimal` and `NUMERIC(12,2)` instead of floats. The original
-  function had five bugs (30% rate, `==` instead of `=`, rounding to whole dollars, floats, no validation).
-- **Safe cancelling.** Cancel is one atomic `UPDATE ... WHERE status = 'PENDING'`, so two requests
-  can't both cancel the same transfer.
-- **Tests.** Unit tests cover the fee cases from the brief plus edge cases. API tests cover every endpoint,
-  including invalid input.
+- **Python 3.12** – Backend programming language
+- **FastAPI** – REST API framework
+- **PostgreSQL 16** – Relational database
+- **Docker & Docker Compose** – Application and database containerisation
+- **Pytest** – Automated testing
+- **Git & GitHub** – Version control
+- **GitHub Actions** – Continuous Integration
 
-I chose this because getting money logic right matters most in a payments service, and because
-I'm most comfortable with [backend / databases: edit this to be true for you].
+## 2. Key Features
 
-I did not build a web or mobile screen.
+- Create money transfers between customers and their registered recipients.
+- Automatically calculate transaction fees.
+- Validate transfer amounts and customer ownership.
+- Retrieve customer transfer history.
+- Filter transfers by status.
+- Cancel pending transfers.
+- Prevent cancellation of transfers that are no longer pending.
+- Enforce data integrity through database constraints.
+- Automated API and business-logic tests.
 
-### Use of AI
-I used an AI assistant to help draft the first version of this project. I then ran it locally with Docker,
-tested the endpoints by hand, ran the tests, and read through the code so I can explain it.I).
+## 3. Transfer Fee Calculation
 
-## Start the service
-Needs Docker with Compose.
+The service calculates a transaction fee using the following rules:
+
+- Fee rate: 3% of the transfer amount.
+- Minimum fee: $2.00.
+- Fees are rounded to two decimal places using half-up rounding.
+- Transfer amounts must be between $10 and $1,000 USD.
+- Amounts may contain a maximum of two decimal places.
+
+**Formula:**
+
+`Fee = Maximum of ($2.00, 3% of transfer amount)`
+
+`Total = Transfer Amount + Fee`
+
+**Example:**
+
+| Description | Amount |
+|---|---:|
+| Transfer amount | $100.00 |
+| Transaction fee (3%) | $3.00 |
+| Total | $103.00 |
+
+The application uses Python's Decimal type and PostgreSQL NUMERIC fields to support accurate financial calculations.
+
+## 4. Project Structure
+
+```text
+transfers-service/
+│
+├── app/                     # Application source code
+│
+├── tests/                   # Automated tests
+│
+├── .github/
+│   └── workflows/           # GitHub Actions CI workflow
+│
+├── .env.example             # Environment variable template
+├── .gitignore               # Git ignored files
+├── Dockerfile               # Application Docker configuration
+├── docker-compose.yml       # Application and database services
+├── schema.sql               # Database schema and constraints
+├── seed.sql                 # Initial sample data
+├── queries.sql              # SQL reporting queries
+├── pytest.ini               # Pytest configuration
+├── requirements.txt         # Application dependencies
+├── requirements-dev.txt     # Development and testing dependencies
+└── README.md
+```
+
+## 5. Getting Started
+
+### Prerequisites
+
+Install the following:
+
+- Python 3.12
+- Docker Desktop
+- Git
+
+### Step 1: Clone the repository
 
 ```bash
-cp .env.example .env        # then change POSTGRES_PASSWORD
+git clone https://github.com/tashinga-magalasi/transfers-service.git
+```
+
+Navigate into the project:
+
+```bash
+cd transfers-service
+```
+
+### Step 2: Configure environment variables
+
+Copy the example environment file:
+
+**Windows PowerShell:**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and configure the PostgreSQL password and other required environment variables.
+
+Do not commit your actual `.env` file to GitHub.
+
+### Step 3: Start the application
+
+Run:
+
+```bash
 docker compose up --build
 ```
-The API is at http://localhost:8000 (interactive docs at `/docs`). The database starts first, loads
-`schema.sql` then `seed.sql` automatically, and the API waits until it is healthy.
-To reload the sample data from scratch: `docker compose down -v && docker compose up --build`.
 
-Try it:
-```bash
-curl localhost:8000/health
-curl -X POST localhost:8000/transfers -H 'content-type: application/json' \
-     -d '{"customerId":1,"recipientId":1,"amount":100}'          # 201, fee 3.00, total 103.00
-curl -X POST localhost:8000/transfers -H 'content-type: application/json' \
-     -d '{"customerId":1,"recipientId":1,"amount":5}'            # 400
-curl -X PATCH localhost:8000/transfers/2/cancel                   # 200 (409 if not PENDING)
-curl 'localhost:8000/customers/1/transfers?status=PENDING'
+Docker Compose starts the application and PostgreSQL database.
+
+The database is initialised using the schema and seed files when a fresh database volume is created.
+
+### Step 4: Access the API
+
+Once the application has started, access:
+
+| Resource | URL |
+|---|---|
+| API base URL | http://localhost:8000 |
+| Interactive API documentation | http://localhost:8000/docs |
+| Alternative API documentation | http://localhost:8000/redoc |
+| Health check | http://localhost:8000/health |
+
+The interactive Swagger documentation allows API endpoints to be tested directly from a browser.
+
+## 6. API Endpoints
+
+### Health Check
+
+**GET** `/health`
+
+Checks whether the API is running.
+
+### Create a Transfer
+
+**POST** `/transfers`
+
+Creates a new transfer.
+
+Example request:
+
+```json
+{
+  "customerId": 1,
+  "recipientId": 1,
+  "amount": 100
+}
 ```
 
-## Run the tests
-The API tests need a database with `schema.sql` loaded (the compose database works).
-```bash
-docker compose up -d db
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-set -a; source .env; set +a            # POSTGRES_* variables (POSTGRES_HOST=localhost)
-pytest -v
+Example successful response:
+
+```json
+{
+  "id": 13,
+  "customerId": 1,
+  "recipientId": 1,
+  "amount": "100.00",
+  "fee": "3.00",
+  "total": "103.00",
+  "status": "PENDING"
+}
 ```
-Tests create their own customers/recipients and delete them afterwards. `tests/test_fees.py` needs no database.
-CI (`.github/workflows/ci.yml`) runs the same thing on every push using a Postgres service container.
 
-## SQL queries
-`queries.sql` holds the three queries. Run them with:
-`docker compose exec db psql -U wiremit -d wiremit -f /dev/stdin < queries.sql`
+### Cancel a Transfer
 
-## Task 2: what was wrong with the fee function
-1. Rate was `0.3` (30%), not `0.03` (3%).
-2. `fee == 2` is a comparison, not an assignment, so the USD 2.00 minimum never applied.
-3. `round(fee)` rounds to whole dollars; fees need cents.
-4. Floats are inexact for money; I use `Decimal` and round half-up to 2 places.
-5. No input validation; bad input now raises `ValueError`.
+**PATCH** `/transfers/{id}/cancel`
 
-## Assumptions
-- Money is returned as strings (`"103.00"`) to avoid float rounding on the client.
-- Invalid input (bad body, unknown customer, recipient not owned by customer, amount out of range) returns **400**
-  with `{"error": ...}`. Unknown ids on GET/cancel return 404.
-- `amount` may have at most 2 decimal places; range 10–1000 inclusive.
-- Query (b) counts only PENDING and PAID transfers; FAILED/CANCELLED did not move money.
-- `?status=` is case-insensitive; an unknown value returns 400. Listing for an unknown customer returns 404.
-- Sample-data dates are relative to `now()`, so queries show data whenever the seed is loaded.
-  (Early in a month, "this month" results in query (b) may be sparse.)
-- The database is the single source of truth for status values and amount limits (CHECK constraints),
-  and the API validates first to give clear error messages.
+Example:
 
-## Not done / what I would do next
-- No authentication, and no endpoint to create customers or recipients (only seeded data).
-- A connection pool (e.g. `psycopg_pool`) instead of one connection per request.
-- Database migrations (Alembic) instead of init scripts that only run on a fresh volume.
-- A way to move PENDING transfers to PAID/FAILED (payment provider integration), plus idempotency keys on `POST /transfers`.
-- Pagination on the customer transfers list; structured logging; a lint step in CI.
+```http
+PATCH /transfers/2/cancel
+```
+
+A pending transfer can be cancelled. A transfer that is no longer pending cannot be cancelled.
+
+### Get Customer Transfers
+
+**GET** `/customers/{customerId}/transfers`
+
+Example:
+
+```http
+GET /customers/1/transfers
+```
+
+Filter transfers by status:
+
+```http
+GET /customers/1/transfers?status=PENDING
+```
+
+Supported statuses include:
+
+- PENDING
+- PAID
+- FAILED
+- CANCELLED
+
+## 7. Validation and Error Handling
+
+The API validates incoming requests
