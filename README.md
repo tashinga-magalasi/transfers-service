@@ -3,10 +3,28 @@
 Python 3.12 · FastAPI · PostgreSQL 16 · Docker · GitHub Actions
 
 ## Where I focused and why
-> **EDIT THIS before submitting, in your own words.** Suggested starting point: I focused on the
-> **backend and data**: the database enforces its own rules (CHECK constraints, a composite foreign key so a
-> recipient can only be used by its owner), money uses exact `Decimal`/`NUMERIC` arithmetic, and cancelling
-> is one atomic SQL statement. I also covered the DevOps basics (Dockerfile, compose, CI).
+## Where I focused and why
+
+I focused on the **backend and data layer**, with the **DevOps basics** (Docker, CI) as a second priority.
+
+- **Database rules live in the database.** The schema has CHECK constraints for status, amount limits
+  and total = amount + fee. A composite foreign key means a transfer can only point to a recipient
+  that belongs to the same customer, so the API can't accidentally break that rule.
+- **Money is exact.** The fee function uses `Decimal` and `NUMERIC(12,2)` instead of floats. The original
+  function had five bugs (30% rate, `==` instead of `=`, rounding to whole dollars, floats, no validation).
+- **Safe cancelling.** Cancel is one atomic `UPDATE ... WHERE status = 'PENDING'`, so two requests
+  can't both cancel the same transfer.
+- **Tests.** Unit tests cover the fee cases from the brief plus edge cases. API tests cover every endpoint,
+  including invalid input.
+
+I chose this because getting money logic right matters most in a payments service, and because
+I'm most comfortable with [backend / databases: edit this to be true for you].
+
+I did not build a web or mobile screen.
+
+### Use of AI
+I used an AI assistant to help draft the first version of this project. I then ran it locally with Docker,
+tested the endpoints by hand, ran the tests, and read through the code so I can explain it.I).
 
 ## Start the service
 Needs Docker with Compose.
