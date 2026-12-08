@@ -3,7 +3,6 @@
 Python 3.12 · FastAPI · PostgreSQL 16 · Docker · GitHub Actions
 
 ## Where I focused and why
-## Where I focused and why
 
 I focused on the **backend and data layer**, with the **DevOps basics** (Docker, CI) as a second priority.
 
